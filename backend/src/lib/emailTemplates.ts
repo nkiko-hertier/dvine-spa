@@ -15,7 +15,9 @@ import { env } from '../config/env.js';
 // Shared base layout
 // ────────────────────────────────────────────────────────────
 
-function baseLayout(headingText: string, bodyHtml: string): string {
+const BOOKING_FOOTER_NOTE = 'You received this email because you made a booking with d\'Vine Spa.';
+
+function baseLayout(headingText: string, bodyHtml: string, footerNote: string = BOOKING_FOOTER_NOTE): string {
   return `<!DOCTYPE html>
 <html lang="en">
 <head>
@@ -141,7 +143,7 @@ function baseLayout(headingText: string, bodyHtml: string): string {
     <div class="footer">
       <p>d'Vine Spa · Kigali, Rwanda<br />
       Questions? Contact us via <a href="https://wa.me/250782867790">WhatsApp</a></p>
-      <p style="margin-top:8px;color:#9CA89C;">You received this email because you made a booking with d'Vine Spa.<br />
+      <p style="margin-top:8px;color:#9CA89C;">${footerNote}<br />
       This is a transactional notification. No marketing, no unsubscribe needed.</p>
     </div>
   </div>
@@ -409,4 +411,134 @@ export function staffInvited(
   `;
 
   return { subject, html: baseLayout(subject, body) };
+}
+
+// ────────────────────────────────────────────────────────────
+// Gift vouchers
+// ────────────────────────────────────────────────────────────
+// Everything a customer typed (names, the gift message) is escaped before
+// it goes into the HTML: a message is free text from a public form.
+
+const GIFT_FOOTER_NOTE = "You received this email because a d'Vine Spa gift voucher was requested for you or by you.";
+
+export function escapeHtml(value: string | null | undefined): string {
+  return String(value ?? '')
+    .replace(/&/g, '&amp;')
+    .replace(/</g, '&lt;')
+    .replace(/>/g, '&gt;')
+    .replace(/"/g, '&quot;')
+    .replace(/'/g, '&#39;');
+}
+
+function rwfText(amount: string | number): string {
+  return `${Number(amount).toLocaleString('en-US', { maximumFractionDigits: 0 })} RWF`;
+}
+
+export interface GiftVoucherEmailContext {
+  requestReference: string;
+  buyerName: string;
+  buyerPhone: string;
+  buyerEmail?: string | null;
+  recipientName: string;
+  recipientPhone: string;
+  deliverTo: 'buyer' | 'recipient';
+  message?: string | null;
+  services: { name: string; price: string }[];
+  subtotal: string;
+  discountPercent: string;
+  discountAmount: string;
+  total: string;
+  /** Only once issued. */
+  code?: string | null;
+  expiresOn?: Date | null;
+  voucherUrl?: string | null;
+}
+
+function giftPriceBlock(ctx: GiftVoucherEmailContext): string {
+  const rows = ctx.services
+    .map((s) => `${escapeHtml(s.name)}: ${rwfText(s.price)}<br />`)
+    .join('\n      ');
+  return `
+    <div class="detail-box">
+      ${rows}
+      <hr class="divider" style="margin:10px 0;" />
+      Original total: ${rwfText(ctx.subtotal)}<br />
+      Gift discount (${Number(ctx.discountPercent)}%): -${rwfText(ctx.discountAmount)}<br />
+      <strong>Amount payable: ${rwfText(ctx.total)}</strong>
+    </div>`;
+}
+
+/** To the buyer, right after the request (only if they gave an email). */
+export function giftVoucherRequestedBuyer(ctx: GiftVoucherEmailContext): { subject: string; html: string } {
+  const subject = `Your gift voucher request ${ctx.requestReference} - d'Vine Spa`;
+  const body = `
+    <h1>We've received your gift voucher request</h1>
+    <p>Dear ${escapeHtml(ctx.buyerName)},</p>
+    <p>Thank you for choosing to gift a d'Vine Spa experience to ${escapeHtml(ctx.recipientName)}.
+       Our team will call you on <strong>${escapeHtml(ctx.buyerPhone)}</strong> to arrange payment.</p>
+    <p><strong>Request reference</strong><br /><span class="ref-badge">${escapeHtml(ctx.requestReference)}</span></p>
+    ${giftPriceBlock(ctx)}
+    <p>Your voucher is created and sent ${
+      ctx.deliverTo === 'recipient' ? `to ${escapeHtml(ctx.recipientName)}` : 'to you'
+    } once we have confirmed your payment. No payment has been taken yet.</p>
+  `;
+  return { subject, html: baseLayout(escapeHtml(subject), body, GIFT_FOOTER_NOTE) };
+}
+
+/** To every active staff member: someone is waiting for a call. */
+export function giftVoucherRequestStaffAlert(
+  ctx: GiftVoucherEmailContext,
+  dashboardUrl: string,
+): { subject: string; html: string } {
+  const subject = `New gift voucher request: ${ctx.buyerName}`;
+  const link = `${dashboardUrl}/dashboard/gift-vouchers?search=${encodeURIComponent(ctx.requestReference)}`;
+  const body = `
+    <h1>New gift voucher request</h1>
+    <p>Call the buyer to arrange payment. The voucher is only created once you confirm the payment in the dashboard.</p>
+    <div class="detail-box">
+      <strong>Reference:</strong> <span class="ref-badge">${escapeHtml(ctx.requestReference)}</span><br /><br />
+      <strong>Buyer:</strong> ${escapeHtml(ctx.buyerName)}, ${escapeHtml(ctx.buyerPhone)}<br />
+      ${ctx.buyerEmail ? `<strong>Buyer email:</strong> ${escapeHtml(ctx.buyerEmail)}<br />` : ''}
+      <strong>Recipient:</strong> ${escapeHtml(ctx.recipientName)}, ${escapeHtml(ctx.recipientPhone)}<br />
+      <strong>Send voucher to:</strong> ${ctx.deliverTo === 'recipient' ? 'the recipient' : 'the buyer'}<br />
+      <strong>Amount to collect:</strong> ${rwfText(ctx.total)}
+    </div>
+    ${giftPriceBlock(ctx)}
+    <p style="text-align:center;"><a href="${escapeHtml(link)}" class="cta-btn">Open in Dashboard</a></p>
+  `;
+  return { subject, html: baseLayout(escapeHtml(subject), body, GIFT_FOOTER_NOTE) };
+}
+
+/** The voucher itself, to whoever the buyer chose. */
+export function giftVoucherIssued(ctx: GiftVoucherEmailContext): { subject: string; html: string } {
+  const toRecipient = ctx.deliverTo === 'recipient';
+  const subject = toRecipient
+    ? `${ctx.buyerName} has sent you a d'Vine Spa gift voucher`
+    : `Your d'Vine Spa gift voucher for ${ctx.recipientName} is ready`;
+  const expires = ctx.expiresOn
+    ? ctx.expiresOn.toLocaleDateString('en-GB', { day: 'numeric', month: 'long', year: 'numeric', timeZone: 'UTC' })
+    : '';
+  const services = ctx.services.map((s) => escapeHtml(s.name)).join('<br />');
+  const body = `
+    <h1>${toRecipient ? `A gift for you, ${escapeHtml(ctx.recipientName)}` : 'Your gift voucher is ready'}</h1>
+    <p>${
+      toRecipient
+        ? `${escapeHtml(ctx.buyerName)} has treated you to a visit to d'Vine Spa.`
+        : `Thank you, ${escapeHtml(ctx.buyerName)}. Your payment is confirmed and the voucher for ${escapeHtml(
+            ctx.recipientName,
+          )} is ready to pass on.`
+    }</p>
+    ${ctx.message ? `<p style="font-style:italic;border-left:3px solid #9DC4A8;padding-left:12px;">"${escapeHtml(ctx.message)}"</p>` : ''}
+    <div class="detail-box">
+      <strong>Voucher code</strong><br />
+      <span class="ref-badge">${escapeHtml(ctx.code)}</span><br /><br />
+      <strong>For:</strong> ${escapeHtml(ctx.recipientName)}<br />
+      <strong>Includes:</strong><br />${services}<br /><br />
+      <strong>Valid until:</strong> ${expires}
+    </div>
+    ${ctx.voucherUrl ? `<p style="text-align:center;"><a href="${escapeHtml(ctx.voucherUrl)}" class="cta-btn">View the voucher</a></p>` : ''}
+    <p>To use it, book a visit by phone or WhatsApp and show the voucher (or its code) at reception.
+       All the services are used in one visit.</p>
+  `;
+  return { subject, html: baseLayout(escapeHtml(subject), body, GIFT_FOOTER_NOTE) };
 }

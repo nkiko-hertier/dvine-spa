@@ -17,7 +17,6 @@ export const categoryUpdateSchema = categoryCreateSchema.partial().extend({
 });
 
 export const treatmentCreateSchema = z.object({
-  category_id: z.string().optional(),
   name: z.string().min(1).max(100),
   description: z.string().optional(),
   duration_minutes: z.number().int().positive(),
@@ -167,3 +166,57 @@ export const staffUpdateSchema = z.object({
   is_active: z.boolean().optional(),
   phone_number: z.string().max(20).optional(),
 });
+
+// ────────────────────────────────────────────────────────────
+// Gift vouchers (routes/giftVouchers.ts, routes/admin/giftVouchers.ts)
+// ────────────────────────────────────────────────────────────
+
+/** "" from an empty optional form field means "not given". */
+const blankToUndefined = (v: unknown) => (typeof v === 'string' && v.trim() === '' ? undefined : v);
+
+/** Digits with an optional leading +, spaces and dashes allowed. */
+const giftPhoneSchema = z
+  .string()
+  .trim()
+  .min(6)
+  .max(20)
+  .regex(/^\+?[0-9][0-9\s-]{4,18}[0-9]$/, 'Enter a phone number using digits only, e.g. 0788 123 456.');
+
+const giftPersonSchema = z.object({
+  full_name: z.string().trim().min(2, 'Enter the full name.').max(100),
+  phone_number: giftPhoneSchema,
+  email: z.preprocess(blankToUndefined, z.string().trim().email('Enter a valid email address.').max(255).optional()),
+});
+
+/** POST /gift-vouchers (public). Prices are never accepted from the client. */
+export const giftVoucherCreateSchema = z
+  .object({
+    buyer: giftPersonSchema,
+    recipient: giftPersonSchema,
+    treatment_ids: z.array(z.string().uuid()).min(1, 'Choose at least one service.').max(10, 'Choose at most 10 services.'),
+    message: z.preprocess(blankToUndefined, z.string().trim().max(500, 'Keep the message under 500 characters.').optional()),
+    deliver_to: z.enum(['buyer', 'recipient']),
+  })
+  .strict();
+
+export const giftVoucherStatusFilterSchema = z.enum([
+  'requested', 'contacted', 'issued', 'expired', 'redeemed', 'cancelled',
+]);
+
+/** POST /admin/gift-vouchers/:id/issue, staff confirm the payment. */
+export const giftVoucherIssueSchema = z
+  .object({
+    payment_method: z.enum(['momo', 'cash', 'card', 'bank_transfer', 'other']),
+    payment_reference: z.preprocess(blankToUndefined, z.string().trim().max(100).optional()),
+  })
+  .strict();
+
+export const giftVoucherCancelSchema = z
+  .object({ reason: z.string().trim().min(3, 'Say why it is cancelled.').max(500) })
+  .strict();
+
+export const giftVoucherNotesSchema = z
+  .object({ staff_notes: z.string().max(2000) })
+  .strict();
+
+export const giftVoucherSentSchema = z.object({ channel: z.literal('whatsapp') }).strict();

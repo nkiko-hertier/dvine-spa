@@ -20,25 +20,30 @@ const envSchema = z.object({
   //   2. SendGrid     , used when SENDGRID_API_KEY is set
   //   3. neither set  , every send is a no-op with a warning log
   SENDGRID_API_KEY: z.string().optional(),
-  SENDGRID_FROM_EMAIL: z.string().email().optional(),
+  SENDGRID_FROM_EMAIL: z.preprocess((val) => (val === '' ? undefined : val), z.string().email().optional()),
   SENDGRID_FROM_NAME: z.string().default("d'Vine Spa"),
 
   // Google / Gmail SMTP. GMAIL_USER is the full Gmail address; GMAIL_APP_PASSWORD
   // is a 16-char App Password (https://myaccount.google.com/apppasswords), NOT the
   // account password. When both are set this takes precedence over SendGrid.
   // GMAIL_FROM_EMAIL defaults to GMAIL_USER; the "from" name reuses SENDGRID_FROM_NAME.
-  GMAIL_USER: z.string().email().optional(),
+  GMAIL_USER: z.preprocess((val) => (val === '' ? undefined : val), z.string().email().optional()),
   GMAIL_APP_PASSWORD: z.string().optional(),
-  GMAIL_FROM_EMAIL: z.string().email().optional(),
+  GMAIL_FROM_EMAIL: z.preprocess((val) => (val === '' ? undefined : val), z.string().email().optional()),
 
   // Public site origin, used in email links (booking confirmation, etc.).
   // Separate from DASHBOARD_URL which is the *admin* dashboard origin used for CORS.
   FRONTEND_URL: z.string().url().default('http://localhost:5173'),
 
+  // Origin of the booking app (frontend/), where a gift voucher's own page
+  // lives (/voucher/:code). Goes into voucher emails, WhatsApp messages and
+  // QR codes. Falls back to DASHBOARD_URL, which is the same app.
+  BOOKING_SITE_URL: z.preprocess((val) => (val === '' ? undefined : val), z.string().url().optional()),
+
   // Google Business Profile (or other) review link. Dropped into the
   // "booking completed" thank-you email. Template renders without the CTA
   // block if this is unset, so it doesn't block shipping the rest.
-  REVIEW_LINK_URL: z.string().url().optional(),
+  REVIEW_LINK_URL: z.preprocess((val) => (val === '' ? undefined : val), z.string().url().optional()),
 
   // Web Push (notifications on a staff member's phone), see lib/push.ts.
   // Generate a pair once with `npx web-push generate-vapid-keys` and keep

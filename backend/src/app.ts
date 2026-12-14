@@ -10,6 +10,7 @@ import { categoriesRouter } from './routes/categories.js';
 import { treatmentsRouter } from './routes/treatments.js';
 import { catalogRouter } from './routes/catalog.js';
 import { bookingRequestsRouter } from './routes/bookingRequests.js';
+import { giftVouchersRouter } from './routes/giftVouchers.js';
 import { adminRouter } from './routes/admin/index.js';
 import { docsRouter } from './routes/docs.js';
 import { publicLimiter } from './middleware/rateLimit.js';
@@ -72,7 +73,9 @@ export function createApp() {
   // Attaches Clerk auth state to the request without requiring it, actual
   // enforcement happens in requireAuth (src/middleware/auth.ts), used by
   // adminRouter below. Public routes never see this middleware block them.
-  app.use(clerkMiddleware());
+  if (env.CLERK_PUBLISHABLE_KEY) {
+    app.use(clerkMiddleware({ publishableKey: env.CLERK_PUBLISHABLE_KEY, secretKey: env.CLERK_SECRET_KEY }));
+  }
 
   // Swagger UI at /docs, generated from the same Zod schemas the routes
   // validate against (see docs/API_DOCUMENTATION.md's top-of-file note).
@@ -90,6 +93,7 @@ export function createApp() {
   // (routes/catalog.ts sets no-store itself).
   app.use('/catalog', publicLimiter, catalogRouter);
   app.use('/booking-requests', publicLimiter, bookingRequestsRouter);
+  app.use('/gift-vouchers', publicLimiter, giftVouchersRouter);
 
   // Dashboard (Clerk-authenticated), auth/role/rate-limit enforced inside
   // adminRouter itself, see src/routes/admin/index.ts.

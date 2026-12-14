@@ -1,4 +1,4 @@
-import { PrismaClient, BookingStatus } from '@prisma/client';
+import { BookingStatus } from '@prisma/client';
 import { prisma } from '../src/lib/prisma'
 
 /**

@@ -1,6 +1,19 @@
-import { describe, it, expect } from 'vitest';
+import { describe, it, expect, vi } from 'vitest';
 import request from 'supertest';
-import { createApp } from '../app.js';
+
+vi.mock('../lib/prisma.js', () => ({
+  prisma: {
+    $queryRaw: vi.fn().mockResolvedValue([{ '?column?': 1 }]),
+  },
+  disconnectPrisma: vi.fn(),
+}));
+
+// Clerk's middleware needs keys present to build; these are the same dev
+// placeholders .env.example ships and nothing here talks to Clerk.
+process.env.CLERK_PUBLISHABLE_KEY ??= 'pk_test_ZGl2ZXJzZS1wYW5nb2xpbi02NS5jbGVyay5hY2NvdW50cy5kZXYk';
+process.env.CLERK_SECRET_KEY ??= 'sk_test_000000000000000000000000000000000000000000';
+
+const { createApp } = await import('../app.js');
 
 describe('GET /health', () => {
   it('returns 200 with a success envelope including DB status', async () => {

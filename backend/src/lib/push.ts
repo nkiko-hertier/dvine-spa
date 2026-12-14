@@ -19,8 +19,8 @@
  *
  * Without VAPID keys in the environment every function here is a no-op
  * that logs once, exactly like the email layer without a provider, so a
- * deployment that has not configured push still runs normally.
- */
+ * deployment that has not configured push still runs normally....
+ */ 
 import webpush, { WebPushError } from 'web-push';
 import { prisma } from './prisma.js';
 import { env } from '../config/env.js';

@@ -9,7 +9,6 @@ import { parseOrThrow } from '../../lib/validate.js';
 import { asString } from '../../lib/queryParams.js';
 import { staffInviteSchema, staffUpdateSchema } from '../../schemas/index.js';
 import { logger } from '../../lib/logger.js';
-import { env } from '../../config/env.js';
 
 const roleFilterSchema = z.enum(['admin', 'staff']);
 

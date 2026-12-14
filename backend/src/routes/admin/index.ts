@@ -11,6 +11,7 @@ import { adminDashboardRouter } from './dashboard.js';
 import { adminStaffRouter } from './staff.js';
 import { adminMeRouter } from './me.js';
 import { adminPushRouter } from './push.js';
+import { adminGiftVouchersRouter } from './giftVouchers.js';
 
 export const adminRouter = Router();
 
@@ -25,6 +26,8 @@ adminRouter.use('/customers', adminCustomersRouter);
 adminRouter.use('/booking-requests', adminBookingRequestsRouter);
 adminRouter.use('/audit-logs', adminAuditLogsRouter);
 adminRouter.use('/dashboard', adminDashboardRouter);
+// Gift vouchers; issuing one is admin-only inside the router itself.
+adminRouter.use('/gift-vouchers', adminGiftVouchersRouter);
 
 adminRouter.use('/me', adminMeRouter);
 

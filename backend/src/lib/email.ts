@@ -78,26 +78,29 @@ async function deliver({ to, subject, html }: SendArgs): Promise<void> {
  * Send a single transactional email. Never throws; logs on failure.
  * Callers should NOT await this in a way that holds up the HTTP response,
  * use the fire-and-forget pattern: `void sendEmail(...).catch(...)`.
+ * Resolves true once the provider accepted it, false if it was skipped or
+ * failed, for the few places a person is waiting to hear which.
  */
-export async function sendEmail({ to, subject, html }: SendArgs): Promise<void> {
+export async function sendEmail({ to, subject, html }: SendArgs): Promise<boolean> {
   if (provider === 'none') {
     logger.warn({ to, subject }, 'No email provider configured, email skipped.');
-    return;
+    return false;
   }
 
   for (let attempt = 1; attempt <= 2; attempt++) {
     try {
       await deliver({ to, subject, html });
       logger.info({ to, subject, provider }, 'Email sent successfully.');
-      return;
+      return true;
     } catch (err) {
       if (attempt === 2) {
         logger.error({ err, to, subject, provider }, 'Failed to send email after retry, swallowing error.');
-        return; // swallow, caller never sees this as a booking failure
+        return false; // swallow, caller never sees this as a booking failure
       }
       await new Promise((r) => setTimeout(r, 500)); // brief backoff before the one retry
     }
   }
+  return false;
 }
 
 /**

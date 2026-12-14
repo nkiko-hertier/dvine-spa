@@ -62,6 +62,25 @@ enum UserRole {
   @@map("user_role")
 }
 
+/// See sql/008_gift_vouchers.sql. "Expired" is derived from expires_on.
+enum GiftVoucherStatus {
+  requested
+  contacted
+  issued
+  redeemed
+  cancelled
+
+  @@map("gift_voucher_status")
+}
+
+/// Who the finished voucher is sent to.
+enum GiftVoucherRecipient {
+  buyer
+  recipient
+
+  @@map("gift_voucher_recipient")
+}
+
 // ------------------------------------------------------------
 // Tables
 // ------------------------------------------------------------
@@ -101,6 +120,7 @@ model Treatment {
   category                 Category?                 @relation(fields: [categoryId], references: [id], onDelete: SetNull)
   bookingRequests          BookingRequest[]
   bookingRequestTreatments BookingRequestTreatment[]
+  giftVoucherItems         GiftVoucherItem[]
 
   @@index([categoryId], map: "idx_treatments_category")
   @@index([isActive], map: "idx_treatments_active")
@@ -202,6 +222,9 @@ model Staff {
 
   auditLogs         AuditLog[]
   pushSubscriptions PushSubscription[]
+  vouchersIssued    GiftVoucher[]      @relation("GiftVoucherIssuedBy")
+  vouchersRedeemed  GiftVoucher[]      @relation("GiftVoucherRedeemedBy")
+  giftVoucherEvents GiftVoucherEvent[]
 
   @@index([isActive], map: "idx_staff_active")
   @@index([clerkUserId], map: "idx_staff_clerk_user_id")
@@ -340,4 +363,88 @@ model PushSubscription {
 
   @@index([staffId], map: "idx_push_subscriptions_staff")
   @@map("push_subscriptions")
+}
+
+// ------------------------------------------------------------
+// Gift vouchers (sql/008_gift_vouchers.sql)
+// ------------------------------------------------------------
+
+/// A voucher request, and the voucher issued from it once staff have
+/// confirmed the payment. code/issuedAt/expiresOn are set together then.
+model GiftVoucher {
+  id                 String               @id @default(dbgenerated("uuid_generate_v4()")) @db.Uuid
+  /// Set by the set_gift_voucher_reference trigger (GV-YYYY-NNNNNN).
+  requestReference   String?              @unique @map("request_reference") @db.VarChar(20)
+  status             GiftVoucherStatus    @default(requested)
+  buyerName          String               @map("buyer_name") @db.VarChar(100)
+  buyerPhone         String               @map("buyer_phone") @db.VarChar(20)
+  buyerEmail         String?              @map("buyer_email") @db.VarChar(255)
+  recipientName      String               @map("recipient_name") @db.VarChar(100)
+  recipientPhone     String               @map("recipient_phone") @db.VarChar(20)
+  recipientEmail     String?              @map("recipient_email") @db.VarChar(255)
+  message            String?
+  deliverTo          GiftVoucherRecipient @map("deliver_to")
+  subtotalAmount     Decimal              @map("subtotal_amount") @db.Decimal(10, 2)
+  discountPercent    Decimal              @map("discount_percent") @db.Decimal(5, 2)
+  discountAmount     Decimal              @map("discount_amount") @db.Decimal(10, 2)
+  totalAmount        Decimal              @map("total_amount") @db.Decimal(10, 2)
+  code               String?              @unique @db.VarChar(20)
+  issuedAt           DateTime?            @map("issued_at") @db.Timestamp(6)
+  expiresOn          DateTime?            @map("expires_on") @db.Date
+  issuedById         String?              @map("issued_by") @db.Uuid
+  paymentMethod      String?              @map("payment_method") @db.VarChar(30)
+  paymentReference   String?              @map("payment_reference") @db.VarChar(100)
+  contactedAt        DateTime?            @map("contacted_at") @db.Timestamp(6)
+  sentAt             DateTime?            @map("sent_at") @db.Timestamp(6)
+  redeemedAt         DateTime?            @map("redeemed_at") @db.Timestamp(6)
+  redeemedById       String?              @map("redeemed_by") @db.Uuid
+  cancelledAt        DateTime?            @map("cancelled_at") @db.Timestamp(6)
+  cancellationReason String?              @map("cancellation_reason")
+  staffNotes         String?              @map("staff_notes")
+  createdAt          DateTime             @default(now()) @map("created_at") @db.Timestamp(6)
+  updatedAt          DateTime             @default(now()) @map("updated_at") @db.Timestamp(6)
+
+  issuedBy   Staff?             @relation("GiftVoucherIssuedBy", fields: [issuedById], references: [id], onDelete: SetNull)
+  redeemedBy Staff?             @relation("GiftVoucherRedeemedBy", fields: [redeemedById], references: [id], onDelete: SetNull)
+  items      GiftVoucherItem[]
+  events     GiftVoucherEvent[]
+
+  @@index([status], map: "idx_gift_vouchers_status")
+  @@index([createdAt], map: "idx_gift_vouchers_created")
+  @@index([buyerPhone], map: "idx_gift_vouchers_buyer_phone")
+  @@index([recipientPhone], map: "idx_gift_vouchers_recipient_phone")
+  @@map("gift_vouchers")
+}
+
+/// One service on a voucher, with the name and price frozen at request time.
+model GiftVoucherItem {
+  giftVoucherId   String  @map("gift_voucher_id") @db.Uuid
+  treatmentId     String  @map("treatment_id") @db.Uuid
+  treatmentName   String  @map("treatment_name") @db.VarChar(100)
+  price           Decimal @db.Decimal(10, 2)
+  durationMinutes Int     @map("duration_minutes")
+  displayOrder    Int     @default(0) @map("display_order")
+
+  giftVoucher GiftVoucher @relation(fields: [giftVoucherId], references: [id], onDelete: Cascade)
+  treatment   Treatment   @relation(fields: [treatmentId], references: [id], onDelete: Restrict)
+
+  @@id([giftVoucherId, treatmentId])
+  @@index([treatmentId], map: "idx_gift_voucher_items_treatment")
+  @@map("gift_voucher_items")
+}
+
+/// Who did what to a voucher (requested, contacted, issued, sent, redeemed...).
+model GiftVoucherEvent {
+  id            String   @id @default(dbgenerated("uuid_generate_v4()")) @db.Uuid
+  giftVoucherId String   @map("gift_voucher_id") @db.Uuid
+  staffId       String?  @map("staff_id") @db.Uuid
+  action        String   @db.VarChar(30)
+  notes         String?
+  createdAt     DateTime @default(now()) @map("created_at") @db.Timestamp(6)
+
+  giftVoucher GiftVoucher @relation(fields: [giftVoucherId], references: [id], onDelete: Cascade)
+  staff       Staff?      @relation(fields: [staffId], references: [id], onDelete: SetNull)
+
+  @@index([giftVoucherId, createdAt], map: "idx_gift_voucher_events_voucher")
+  @@map("gift_voucher_events")
 }

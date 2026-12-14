@@ -113,7 +113,9 @@ async function main() {
       });
     } else {
       log('create', 'category', cat.name);
-      const { is_active: _ignored, ...createBody } = body;
+      // A new category is always created active; the field only applies to updates.
+      const createBody = { ...body };
+      delete createBody.is_active;
       actions.push(async () => (await api('POST', '/admin/categories', createBody)).data.id);
     }
     const categoryIndex = actions.length - 1;
