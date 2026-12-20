@@ -1,7 +1,7 @@
 import React, { useState } from "react";
 import Sidebar from "../../components/Sidebar";
 import DashboardHeader from "../../components/DashboardHeader";
-import { Wallet, Building2, Globe, TrendingUp } from "lucide-react";
+import { Wallet, Building2, Globe, TrendingUp, CalendarRange } from "lucide-react";
 import { usePaymentReport } from "../../lib/helpers";
 import type { PaymentBucket } from "../../types";
 
@@ -161,6 +161,42 @@ export default function DashboardPayments(): React.ReactElement {
                     <span className="font-semibold text-[#F8F6F0]">{isLoading ? "…" : data?.total.people ?? 0}</span>{" "}
                     guests served
                   </span>
+                </div>
+              </div>
+
+              {/* ALL MONTHS OF THE YEAR */}
+              <div className="bg-[#EFECE6] border border-stone-300/85 p-6 shadow-sm">
+                <div className="flex flex-wrap items-start justify-between gap-x-6 gap-y-3">
+                  <div>
+                    <span className="text-[10px] uppercase tracking-[0.25em] font-semibold text-stone-500 block mb-1">
+                      Total of all months — {year}
+                    </span>
+                    <p className="text-xs text-stone-600 font-light">
+                      Every completed booking from January to December {year}.
+                    </p>
+                  </div>
+                  <span className="inline-flex items-center justify-center w-9 h-9 bg-emerald-100">
+                    <CalendarRange className="w-4 h-4 text-emerald-700" />
+                  </span>
+                </div>
+                <div className="mt-4 flex flex-wrap items-end justify-between gap-x-10 gap-y-3">
+                  <p className="font-serif text-3xl sm:text-4xl text-[#1C3A27] tracking-tight">
+                    {isLoading ? "…" : money(data?.year_total.amount ?? 0)}
+                  </p>
+                  <div className="flex gap-8 text-xs">
+                    <div>
+                      <span className="block text-stone-500">Completed bookings</span>
+                      <span className="font-semibold text-[#1C3A27] text-base">
+                        {isLoading ? "…" : data?.year_total.bookings ?? 0}
+                      </span>
+                    </div>
+                    <div>
+                      <span className="block text-stone-500">Guests served</span>
+                      <span className="font-semibold text-[#1C3A27] text-base">
+                        {isLoading ? "…" : data?.year_total.people ?? 0}
+                      </span>
+                    </div>
+                  </div>
                 </div>
               </div>
 

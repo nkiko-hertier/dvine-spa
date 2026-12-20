@@ -95,7 +95,9 @@ adminDashboardRouter.get('/stats', async (_req, res, next) => {
  *                        booking site; reference PX-…)
  *
  * "Realised" = only bookings with status `completed`, counted in the month
- * they were completed (completed_at). Amounts come from the frozen
+ * they were completed (completed_at). The response also carries
+ * `year_total`: the same figures summed over every month of the selected
+ * year (January to December). Amounts come from the frozen
  * booking_requests.total_amount, so historical figures don't move when a
  * treatment is repriced.
  */
@@ -111,12 +113,15 @@ adminDashboardRouter.get('/payments', async (req, res, next) => {
     const periodStart = new Date(year, month - 1, 1, 0, 0, 0, 0);
     const periodEnd = new Date(year, month, 1, 0, 0, 0, 0);
 
+    const yearStart = new Date(year, 0, 1, 0, 0, 0, 0);
+    const yearEnd = new Date(year + 1, 0, 1, 0, 0, 0, 0);
+
     const baseWhere = {
       status: BookingStatus.completed,
       completedAt: { gte: periodStart, lt: periodEnd },
     } as const;
 
-    const [dvine, pixelspring] = await Promise.all([
+    const [dvine, pixelspring, wholeYear] = await Promise.all([
       prisma.bookingRequest.aggregate({
         where: { ...baseWhere, source: null },
         _sum: { totalAmount: true, numberOfPeople: true },
@@ -124,6 +129,11 @@ adminDashboardRouter.get('/payments', async (req, res, next) => {
       }),
       prisma.bookingRequest.aggregate({
         where: { ...baseWhere, source: { not: null } },
+        _sum: { totalAmount: true, numberOfPeople: true },
+        _count: { _all: true },
+      }),
+      prisma.bookingRequest.aggregate({
+        where: { status: BookingStatus.completed, completedAt: { gte: yearStart, lt: yearEnd } },
         _sum: { totalAmount: true, numberOfPeople: true },
         _count: { _all: true },
       }),
@@ -152,6 +162,7 @@ adminDashboardRouter.get('/payments', async (req, res, next) => {
           .add(pixelspring._sum.totalAmount ?? new Prisma.Decimal(0))
           .toFixed(2),
       },
+      year_total: bucket(wholeYear),
     });
   } catch (err) {
     next(err);
