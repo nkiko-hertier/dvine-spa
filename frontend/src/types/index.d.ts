@@ -491,6 +491,8 @@ export interface PaymentReport {
   /** Bookings with a source — came through the public booking site (reference PX-…). */
   from_pixelspring: PaymentBucket;
   total: PaymentBucket;
+  /** Completed bookings summed over every month (Jan–Dec) of the selected year. */
+  year_total: PaymentBucket;
 }
 
 export interface PaymentReportParams {

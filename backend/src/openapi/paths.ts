@@ -259,7 +259,7 @@ registry.registerPath({
 });
 registry.registerPath({
   method: 'get', path: '/admin/dashboard/payments', tags: ['Admin / Dashboard'], security: bearerAuth,
-  summary: 'Realised revenue for one calendar month (completed bookings, counted by completed_at), split D\'Vine (DV-) vs PixelSpring (PX-). Defaults to the current month.',
+  summary: 'Realised revenue for one calendar month (completed bookings, counted by completed_at), split D\'Vine (DV-) vs PixelSpring (PX-), plus year_total summed over every month of the selected year. Defaults to the current month.',
   request: { query: z.object({ year: z.string().optional(), month: z.string().optional().openapi({ description: '1-12' }) }) },
   responses: { 200: okJson('Payment report', paymentReportSchema), ...commonErrorResponses },
 });

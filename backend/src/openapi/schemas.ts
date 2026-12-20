@@ -216,6 +216,7 @@ export const paymentReportSchema = registry.register(
     from_dvine: paymentBucketSchema.openapi({ description: 'Bookings with no source: staff-entered, reference DV-…' }),
     from_pixelspring: paymentBucketSchema.openapi({ description: 'Bookings with a source: public booking site, reference PX-…' }),
     total: paymentBucketSchema,
+    year_total: paymentBucketSchema.openapi({ description: 'Completed bookings summed over every month of the selected year.' }),
   }),
 );
 
